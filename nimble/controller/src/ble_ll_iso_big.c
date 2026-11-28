@@ -171,6 +171,8 @@ static uint8_t bis_pool_free = BIS_POOL_SIZE;
 static struct ble_ll_iso_big *big_pending;
 static struct ble_ll_iso_big *big_active;
 
+static uint16_t big_padv_gap = MYNEWT_VAL(BLE_LL_ISO_BIG_PADV_GAP);
+
 static void
 big_sched_set(struct ble_ll_iso_big *big)
 {
@@ -1115,7 +1117,7 @@ ble_ll_iso_big_create(uint8_t big_handle, uint8_t adv_handle, uint8_t num_bis,
 
     uint32_t padv_start_time, big_start_time;
     uint32_t sync_delay_ticks = ble_ll_tmr_u2t_up(big->sync_delay);
-    uint32_t padv_gap_ticks = ble_ll_tmr_u2t_up(MYNEWT_VAL(BLE_LL_ISO_BIG_PADV_GAP));
+    uint32_t padv_gap_ticks = ble_ll_tmr_u2t_up(big_padv_gap);
     int big_event_fixed;
 
     rc = ble_ll_adv_padv_event_start_get(big->advsm, &padv_start_time, NULL);
@@ -1125,7 +1127,7 @@ ble_ll_iso_big_create(uint8_t big_handle, uint8_t adv_handle, uint8_t num_bis,
         big_start_time = ble_ll_tmr_get();
         big_event_fixed = 0;
     } else {
-        /* Set 1st BIG event to end BLE_LL_ISO_BIG_PADV_GAP before periodic
+        /* Set 1st BIG event to end big_padv_gap before periodic
          * advertising event, this way it will not overlap it even if periodic
          * advertising data changes. Make sure it's in the future.
          */
@@ -1498,6 +1500,14 @@ ble_ll_iso_big_init(void)
 
     big_pool_free = ARRAY_SIZE(big_pool);
     bis_pool_free = ARRAY_SIZE(bis_pool);
+
+    big_padv_gap = MYNEWT_VAL(BLE_LL_ISO_BIG_PADV_GAP);
+}
+
+void
+ble_ll_iso_big_padv_gap_set(uint16_t gap_us)
+{
+    big_padv_gap = gap_us;
 }
 
 void
