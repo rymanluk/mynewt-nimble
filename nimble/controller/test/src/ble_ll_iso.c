@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <controller/ble_ll_iso.h>
+#include <controller/ble_ll_iso_big.h>
 #include <os/os_mbuf.h>
 #include <nimble/ble.h>
 #include <nimble/hci_common.h>
@@ -450,6 +451,42 @@ TEST_CASE_SELF(test_ll_iso_hci_cmd_len)
     test_ll_iso_teardown(&fixture);
 }
 
+TEST_CASE_SELF(test_ll_iso_big_create_test_phy)
+{
+    struct ble_hci_le_create_big_test_cp cp;
+    int rc;
+
+    memset(&cp, 0, sizeof(cp));
+    cp.num_bis = 1;
+    put_le24(cp.sdu_interval, 10000);
+    cp.iso_interval = htole16(8);
+    cp.nse = 1;
+    cp.max_sdu = htole16(100);
+    cp.max_pdu = htole16(100);
+    cp.bn = 1;
+    cp.irc = 1;
+
+    cp.phy = 0;
+    rc = ble_ll_iso_big_hci_create_test((uint8_t *)&cp, sizeof(cp));
+    TEST_ASSERT(rc == BLE_ERR_INV_HCI_CMD_PARMS);
+
+#if !MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_2M_PHY)
+    cp.phy = BLE_HCI_LE_PHY_2M_PREF_MASK;
+    rc = ble_ll_iso_big_hci_create_test((uint8_t *)&cp, sizeof(cp));
+    TEST_ASSERT(rc == BLE_ERR_UNSUPPORTED);
+#endif
+
+#if !MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_CODED_PHY)
+    cp.phy = BLE_HCI_LE_PHY_CODED_PREF_MASK;
+    rc = ble_ll_iso_big_hci_create_test((uint8_t *)&cp, sizeof(cp));
+    TEST_ASSERT(rc == BLE_ERR_UNSUPPORTED);
+#endif
+
+    cp.phy = BLE_HCI_LE_PHY_1M_PREF_MASK;
+    rc = ble_ll_iso_big_hci_create_test((uint8_t *)&cp, sizeof(cp));
+    TEST_ASSERT(rc == BLE_ERR_UNK_ADV_INDENT);
+}
+
 TEST_SUITE(ble_ll_iso_test_suite)
 {
     ble_ll_iso_init();
@@ -465,6 +502,7 @@ TEST_SUITE(ble_ll_iso_test_suite)
     test_ll_iso_data_in_short_header();
 
     test_ll_iso_hci_cmd_len();
+    test_ll_iso_big_create_test_phy();
 
     ble_ll_iso_reset();
 }
