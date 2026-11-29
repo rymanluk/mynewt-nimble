@@ -477,3 +477,20 @@ ble_ll_utils_calc_window_widening(uint32_t anchor_point,
 
     return window_widening;
 }
+
+void
+ble_ll_utils_anchor_event_get(uint32_t *anchor, uint8_t *anchor_rem_us,
+                              uint16_t *anchor_offset, uint32_t itvl_us,
+                              uint32_t *event, uint8_t *event_rem_us)
+{
+    *event = *anchor;
+    *event_rem_us = *anchor_rem_us;
+    ble_ll_tmr_add(event, event_rem_us, itvl_us * *anchor_offset);
+
+    /* Move anchor before offset multiplied by interval overflows */
+    if ((*anchor_offset == UINT16_MAX) || (*anchor_offset >= UINT32_MAX / itvl_us)) {
+        *anchor = *event;
+        *anchor_rem_us = *event_rem_us;
+        *anchor_offset = 0;
+    }
+}
