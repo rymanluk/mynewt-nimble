@@ -2492,16 +2492,10 @@ ble_ll_adv_periodic_schedule_first(struct ble_ll_adv_sm *advsm,
 
     sch = &sync->sch;
 
-    advsm->padv_event_start = advsm->padv_anchor;
-    advsm->padv_event_start_rem_us = advsm->padv_anchor_rem_us;
-    ble_ll_tmr_add(&advsm->padv_event_start, &advsm->padv_event_start_rem_us,
-                   advsm->padv_itvl_us * advsm->padv_anchor_offset);
-
-    if (advsm->padv_anchor_offset == UINT16_MAX) {
-        advsm->padv_anchor_offset = 0;
-        advsm->padv_anchor = advsm->padv_event_start;
-        advsm->padv_anchor_rem_us = advsm->padv_event_start_rem_us;
-    }
+    ble_ll_utils_anchor_event_get(&advsm->padv_anchor, &advsm->padv_anchor_rem_us,
+                                  &advsm->padv_anchor_offset,
+                                  advsm->padv_itvl_us, &advsm->padv_event_start,
+                                  &advsm->padv_event_start_rem_us);
 
     sch->start_time = advsm->padv_event_start - g_ble_ll_sched_offset_ticks;
     sch->remainder = advsm->padv_event_start_rem_us;
