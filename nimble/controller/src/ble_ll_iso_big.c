@@ -1260,12 +1260,43 @@ ble_ll_iso_big_hci_evt_complete(void)
     ble_ll_hci_event_send(hci_ev);
 }
 
+static int
+ble_ll_iso_big_phy_get(uint8_t phys, uint8_t *phy)
+{
+    uint8_t valid_phys;
+
+    valid_phys = BLE_HCI_LE_PHY_1M_PREF_MASK;
+#if MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_2M_PHY)
+    valid_phys |= BLE_HCI_LE_PHY_2M_PREF_MASK;
+#endif
+#if MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_CODED_PHY)
+    valid_phys |= BLE_HCI_LE_PHY_CODED_PREF_MASK;
+#endif
+
+    if (phys == 0) {
+        return BLE_ERR_INV_HCI_CMD_PARMS;
+    }
+
+    if (phys & ~valid_phys) {
+        return BLE_ERR_UNSUPPORTED;
+    }
+
+    if (phys & BLE_HCI_LE_PHY_2M_PREF_MASK) {
+        *phy = BLE_PHY_2M;
+    } else if (phys & BLE_HCI_LE_PHY_1M_PREF_MASK) {
+        *phy = BLE_PHY_1M;
+    } else {
+        *phy = BLE_PHY_CODED;
+    }
+
+    return 0;
+}
+
 int
 ble_ll_iso_big_hci_create(const uint8_t *cmdbuf, uint8_t len)
 {
     const struct ble_hci_le_create_big_cp *cmd = (void *)cmdbuf;
     struct big_params bp;
-    uint8_t valid_phys;
     int rc;
 
     if (len != sizeof(*cmd)) {
@@ -1283,28 +1314,14 @@ ble_ll_iso_big_hci_create(const uint8_t *cmdbuf, uint8_t len)
         return BLE_ERR_INV_HCI_CMD_PARMS;
     }
 
-    valid_phys = BLE_HCI_LE_PHY_1M_PREF_MASK;
-#if MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_2M_PHY)
-    valid_phys |= BLE_HCI_LE_PHY_2M_PREF_MASK;
-#endif
-#if MYNEWT_VAL(BLE_LL_CFG_FEAT_LE_CODED_PHY)
-    valid_phys |= BLE_HCI_LE_PHY_CODED_PREF_MASK;
-#endif
-
-    if (cmd->phy & ~valid_phys) {
-        return BLE_ERR_UNSUPPORTED;
+    rc = ble_ll_iso_big_phy_get(cmd->phy, &bp.phy);
+    if (rc) {
+        return rc;
     }
 
     bp.sdu_interval = get_le24(cmd->sdu_interval);
     bp.max_transport_latency_ms = le16toh(cmd->max_transport_latency);
     bp.max_sdu = le16toh(cmd->max_sdu);
-    if (cmd->phy & BLE_HCI_LE_PHY_2M_PREF_MASK) {
-        bp.phy = BLE_PHY_2M;
-    } else if (cmd->phy & BLE_HCI_LE_PHY_1M_PREF_MASK) {
-        bp.phy = BLE_PHY_1M;
-    } else {
-        bp.phy = BLE_PHY_CODED;
-    }
     bp.interleaved = cmd->packing;
     bp.encrypted = cmd->encryption;
     memcpy(bp.broadcast_code, cmd->broadcast_code, 16);
@@ -1398,13 +1415,10 @@ ble_ll_iso_big_hci_create_test(const uint8_t *cmdbuf, uint8_t len)
     bp.max_transport_latency_ms = 0x0fa0; /* max_transport_latency for HCI LE Create BIG */
     bp.max_sdu = le16toh(cmd->max_sdu);
     bp.max_pdu = le16toh(cmd->max_pdu);
-    /* TODO verify phy */
-    if (cmd->phy & BLE_HCI_LE_PHY_2M_PREF_MASK) {
-        bp.phy = BLE_PHY_2M;
-    } else if (cmd->phy & BLE_HCI_LE_PHY_1M_PREF_MASK) {
-        bp.phy = BLE_PHY_1M;
-    } else {
-        bp.phy = BLE_PHY_CODED;
+
+    rc = ble_ll_iso_big_phy_get(cmd->phy, &bp.phy);
+    if (rc) {
+        return rc;
     }
     bp.interleaved = cmd->packing;
     bp.framing = cmd->framing;
